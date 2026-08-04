@@ -1,0 +1,45 @@
+# AetherDeploy example configuration.
+# Copy to /etc/aetherdeploy/config.yml or run `aetherdeploy init`.
+
+server:
+  # Bind address for the web UI + API.
+  host: 0.0.0.0
+  port: 8080
+  # All runtime data (SQLite db, mirrors, nginx vhosts, static roots).
+  data_dir: /var/lib/aetherdeploy
+
+auth:
+  # Admin account is created on first start if no users exist.
+  admin_username: admin
+  # Set a strong password (or leave blank and use AETHER_ADMIN_PASSWORD).
+  admin_password: "CHANGE_ME"
+  # Generate with: openssl rand -hex 32
+  jwt_secret: "CHANGE_ME"
+  jwt_expiry: 24h
+
+queue:
+  workers: 2
+  job_timeout: 30m
+  retry_backoff: 5s
+  max_retries: 3
+
+git:
+  mirror_dir: /var/lib/aetherdeploy/mirrors
+  clone_depth: 50
+  user_email: aetherdeploy@localhost
+  user_name: AetherDeploy
+  timeout: 30m
+
+nginx:
+  enabled: true
+  # Directory holding generated vhost configs (included by nginx.conf).
+  config_dir: /etc/aetherdeploy/nginx
+  reload_cmd: "systemctl reload nginx"
+  test_cmd: "nginx -t"
+  web_root: /var/lib/aetherdeploy/webroot
+  default_upstream_port: 8080
+
+docker:
+  socket: unix:///var/run/docker.sock
+  compose_path: docker
+  network_name: aetherdeploy
