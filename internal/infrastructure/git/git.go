@@ -124,7 +124,9 @@ func (c *Client) runOut(ctx context.Context, out *bytes.Buffer, dir string, args
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	var stderr bytes.Buffer
-	cmd.Stdout = out
+	if out != nil {
+		cmd.Stdout = out
+	}
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
