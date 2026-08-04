@@ -124,6 +124,11 @@ func (r *deploymentRepo) SetFinished(ctx context.Context, id int64, status domai
 	return err
 }
 
+func (r *deploymentRepo) Delete(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM deployments WHERE id = ?`, id)
+	return err
+}
+
 func scanDeployment(r rowScanner) (*domain.Deployment, error) {
 	var d domain.Deployment
 	var trigger, status string

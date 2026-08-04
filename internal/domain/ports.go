@@ -32,6 +32,7 @@ type DeploymentRepository interface {
 	UpdateStatus(ctx context.Context, id int64, status DeploymentStatus, errMsg string) error
 	SetRunning(ctx context.Context, id int64) error
 	SetFinished(ctx context.Context, id int64, status DeploymentStatus, errMsg string) error
+	Delete(ctx context.Context, id int64) error
 	Count(ctx context.Context, filter DeploymentFilter) (int64, error)
 }
 

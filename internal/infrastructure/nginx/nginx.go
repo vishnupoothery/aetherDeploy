@@ -180,6 +180,9 @@ func (p *Provider) Reload(ctx context.Context) error {
 }
 
 func (p *Provider) run(ctx context.Context, cmdline string) (string, error) {
+	if strings.TrimSpace(cmdline) == "" {
+		return "", nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	parts := strings.Fields(cmdline)
@@ -202,7 +205,7 @@ func sanitize(name string) string {
 	out := make([]rune, 0, len(name))
 	for _, r := range name {
 		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':
 			out = append(out, r)
 		default:
 			out = append(out, '-')

@@ -141,6 +141,8 @@ func (c *Config) ApplyEnv() {
 	}
 	if v := envStr("AETHER_SERVER_PORT"); v != "" {
 		fmt.Sscanf(v, "%d", &c.Server.Port)
+	} else if v := envStr("AETHER_PORT"); v != "" {
+		fmt.Sscanf(v, "%d", &c.Server.Port)
 	}
 	if v := envStr("AETHER_DATA_DIR"); v != "" {
 		c.Server.DataDir = v
