@@ -49,6 +49,7 @@ type LogRepository interface {
 	FindAfter(ctx context.Context, deploymentID, afterSeq int64, limit int) ([]*DeploymentLog, error)
 	FindAll(ctx context.Context, deploymentID int64) ([]*DeploymentLog, error)
 	LastSeq(ctx context.Context, deploymentID int64) (int64, error)
+	Export(ctx context.Context, deploymentID int64, write func(stream, line string)) error
 }
 
 // WebhookEventRepository persists webhook deliveries.

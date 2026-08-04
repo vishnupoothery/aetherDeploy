@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/vishnu/aetherdeploy/internal/domain"
 )
 
 // key is an unexported context key type to avoid collisions.
@@ -15,16 +17,9 @@ type key int
 
 const claimsKey key = 1
 
-// Claims mirrors the JWT claims the application layer issues.
-type Claims struct {
-	Username string `json:"sub"`
-	UserID   int64  `json:"uid"`
-	Role     string `json:"role"`
-}
-
 // TokenParser validates JWT strings and returns claims.
 type TokenParser interface {
-	ParseToken(token string) (*Claims, error)
+	ParseToken(token string) (*domain.Claims, error)
 }
 
 // Auth guards routes behind a valid Bearer JWT. If any is present it must be
@@ -52,8 +47,8 @@ func Auth(parser TokenParser, next http.Handler) http.Handler {
 }
 
 // ClaimsFrom returns the authenticated claims or nil.
-func ClaimsFrom(ctx context.Context) *Claims {
-	c, _ := ctx.Value(claimsKey).(*Claims)
+func ClaimsFrom(ctx context.Context) *domain.Claims {
+	c, _ := ctx.Value(claimsKey).(*domain.Claims)
 	return c
 }
 

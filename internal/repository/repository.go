@@ -66,7 +66,15 @@ func Open(ctx context.Context, path string) (*Repositories, error) {
 
 // migrate applies pending embedded migrations using PRAGMA user_version.
 func migrate(ctx context.Context, db *sql.DB) error {
-	const schemaVersion = 1
+	entries, err := migrationsFS.ReadDir("migrations")
+	if err != nil {
+		return fmt.Errorf("read migrations dir: %w", err)
+	}
+	// Schema version count = number of migration files.
+	schemaVersion := len(entries)
+	if schemaVersion == 0 {
+		return nil
+	}
 	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS _schema_version (version INTEGER NOT NULL)`); err != nil {
 		return fmt.Errorf("ensure schema version table: %w", err)
 	}
@@ -76,9 +84,10 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("read schema version: %w", err)
 	}
 	for v := current + 1; v <= schemaVersion; v++ {
-		b, err := migrationsFS.ReadFile(fmt.Sprintf("migrations/%03d.sql", v))
+		name := entries[v-1].Name()
+		b, err := migrationsFS.ReadFile("migrations/" + name)
 		if err != nil {
-			return fmt.Errorf("read migration %03d: %w", v, err)
+			return fmt.Errorf("read migration %s: %w", name, err)
 		}
 		tx, err := db.BeginTx(ctx, nil)
 		if err != nil {
@@ -86,7 +95,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		}
 		if _, err := tx.ExecContext(ctx, string(b)); err != nil {
 			tx.Rollback()
-			return fmt.Errorf("apply migration %03d: %w", v, err)
+			return fmt.Errorf("apply migration %s: %w", name, err)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO _schema_version (version) VALUES (?)`, v); err != nil {
 			tx.Rollback()

@@ -3,6 +3,8 @@
 // must not import any infrastructure packages.
 package domain
 
+import "github.com/golang-jwt/jwt/v5"
+
 // DeploymentType enumerates the supported build/deploy strategies.
 type DeploymentType string
 
@@ -171,6 +173,22 @@ type DeploymentLog struct {
 	Seq          int64  `json:"seq"`
 	Stream       string `json:"stream"` // build|deploy|health|system
 	Line         string `json:"line"`
+}
+
+// LogLine is the realtime broadcast unit for deployment logs.
+type LogLine struct {
+	DeploymentID int64  `json:"deployment_id"`
+	Seq          int64  `json:"seq"`
+	Stream       string `json:"stream"`
+	Line         string `json:"line"`
+}
+
+// Claims is the authenticated identity carried by a valid JWT.
+type Claims struct {
+	Username string `json:"sub"`
+	UserID   int64  `json:"uid"`
+	Role     string `json:"role"`
+	jwt.RegisteredClaims
 }
 
 // WebhookEvent records one GitHub webhook delivery.

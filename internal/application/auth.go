@@ -107,16 +107,11 @@ func (a *AuthService) Login(ctx context.Context, username, password string) (tok
 }
 
 // Claims is the structure stored inside an AetherDeploy JWT.
-type Claims struct {
-	Username string `json:"sub"`
-	UserID   int64  `json:"uid"`
-	Role     string `json:"role"`
-	jwt.RegisteredClaims
-}
+type Claims = domain.Claims
 
 // ParseToken validates a token string and returns its claims.
-func (a *AuthService) ParseToken(tokenStr string) (*Claims, error) {
-	claims := &Claims{}
+func (a *AuthService) ParseToken(tokenStr string) (*domain.Claims, error) {
+	claims := &domain.Claims{}
 	tok, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("unexpected signing method")

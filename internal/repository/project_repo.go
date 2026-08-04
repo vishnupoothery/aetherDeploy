@@ -13,7 +13,7 @@ type projectRepo struct{ db *sql.DB }
 
 var _ domain.ProjectRepository = (*projectRepo)(nil)
 
-const projectCols = `id, name, repo_url, branch, deployment_type, build_type, build_config, env,
+const projectCols = `id, name, repo_url, branch, deployment_type, build_type, build_config, env_json,
 	webhook_secret, proxy_config, health_config, auto_deploy, created_by, created_at, updated_at`
 
 func (r *projectRepo) Create(ctx context.Context, p *domain.Project) (*domain.Project, error) {
@@ -23,7 +23,7 @@ func (r *projectRepo) Create(ctx context.Context, p *domain.Project) (*domain.Pr
 	pc, _ := json.Marshal(p.Proxy)
 	hc, _ := json.Marshal(p.HealthCheck)
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO projects (name, repo_url, branch, deployment_type, build_type, build_config, env,
+		`INSERT INTO projects (name, repo_url, branch, deployment_type, build_type, build_config, env_json,
 		 webhook_secret, proxy_config, health_config, auto_deploy, created_by, created_at, updated_at)
 		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		p.Name, p.RepoURL, p.Branch, string(p.DeploymentType), string(p.BuildType), string(bc), string(env),
@@ -66,7 +66,7 @@ func (r *projectRepo) Update(ctx context.Context, p *domain.Project) error {
 	now := time.Now().UTC().Format(time.RFC3339)
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE projects SET name=?, repo_url=?, branch=?, deployment_type=?, build_type=?,
-		 build_config=?, env=?, webhook_secret=?, proxy_config=?, health_config=?, auto_deploy=?, updated_at=?
+		 build_config=?, env_json=?, webhook_secret=?, proxy_config=?, health_config=?, auto_deploy=?, updated_at=?
 		 WHERE id=?`,
 		p.Name, p.RepoURL, p.Branch, string(p.DeploymentType), string(p.BuildType), string(bc), string(env),
 		p.WebhookSecret, string(pc), string(hc), boolInt(p.AutoDeploy), now, p.ID)
@@ -99,6 +99,12 @@ func scanProject(r rowScanner) (*domain.Project, error) {
 	_ = json.Unmarshal([]byte(pc), &p.Proxy)
 	_ = json.Unmarshal([]byte(hc), &p.HealthCheck)
 	p.AutoDeploy = autoDeploy == 1
+	if t, err := parseTime(created); err == nil {
+		p.CreatedAt = domain.CreatedAt{Time: t}
+	}
+	if t, err := parseTime(updated); err == nil {
+		p.UpdatedAt = domain.CreatedAt{Time: t}
+	}
 	return &p, nil
 }
 
