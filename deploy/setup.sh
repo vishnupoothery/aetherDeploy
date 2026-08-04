@@ -14,7 +14,9 @@
 # Steps:
 #   1. Install git / nginx / docker (+ compose plugin) / curl / openssl
 #   2. Obtain the binary: existing ./aetherdeploy or bin/aetherdeploy,
-#      build it with Go (installed on demand), or --binary-url download
+#      build it with Go (official tarball from go.dev if the distro's Go
+#      is too old) + Node.js (NodeSource on Debian/RedHat, apk otherwise),
+#      or --binary-url download
 #   3. Create the 'aetherdeploy' system user and data directories
 #   4. Write /etc/aetherdeploy/config.yml with generated random secrets
 #   5. Install the hardened systemd unit and start the service
@@ -51,7 +53,7 @@ while [[ $# -gt 0 ]]; do
     --config-dir)       CONFIG_DIR="$2"; CONFIG_FILE="${CONFIG_DIR}/config.yml"; shift 2 ;;
     --skip-systemd)     SKIP_SYSTEMD=1; shift ;;
     --force)            FORCE=1; shift ;;
-    -h|--help)          sed -n '2,30p' "$0"; exit 0 ;;
+    -h|--help)          sed -n '2,36p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -108,6 +110,80 @@ fi
 docker compose version >/dev/null 2>&1 || log "docker compose plugin missing — compose deploys will fail; install it manually"
 systemctl enable --now docker nginx 2>/dev/null || true
 
+# ---------- toolchains (used only when building from source) ----------
+# GO_VERSION  env  — Go release to fetch from go.dev (default: 1.26.5)
+# NODE_MAJOR  env  — Node major for NodeSource installs (default: 20)
+
+version_ge() {  # version_ge <have> <want> → 0 if have >= want
+  local have="$1" want="$2"
+  [[ -z "$have" || -z "$want" ]] && return 1
+  [[ "$(printf '%s\n%s' "$have" "$want" | sort -V | head -1)" == "$want" ]]
+}
+
+ensure_go() {
+  local want="${GO_VERSION:-1.26.5}"
+  if command -v go >/dev/null 2>&1; then
+    local have
+    have=$(go version | sed -E 's/.*go([0-9]+(\.[0-9]+)*).*/\1/')
+    if version_ge "$have" "$want"; then
+      log "go $have found (>= $want)"
+      return 0
+    fi
+    log "go $have too old (project requires $want)"
+  else
+    log "go not found"
+  fi
+  [[ "$INSTALL_GO" == "1" ]] || fail "need Go >= $want — install it, or pass --binary-url"
+  local arch
+  case "$(uname -m)" in
+    x86_64|amd64) arch="amd64" ;;
+    aarch64|arm64) arch="arm64" ;;
+    *) fail "unsupported arch $(uname -m) for Go toolchain" ;;
+  esac
+  log "downloading go$want.linux-$arch from go.dev"
+  curl -fsSL "https://go.dev/dl/go${want}.linux-${arch}.tar.gz" -o /tmp/aether-go.tgz \
+    || fail "failed to download Go $want (set GO_VERSION to a released version)"
+  rm -rf /usr/local/go
+  tar -C /usr/local -xzf /tmp/aether-go.tgz
+  ln -sf /usr/local/go/bin/go /usr/local/bin/go
+  ln -sf /usr/local/go/bin/gofmt /usr/local/bin/gofmt
+  rm -f /tmp/aether-go.tgz
+  log "installed go $want"
+}
+
+ensure_node() {
+  if command -v node >/dev/null 2>&1; then
+    local have major
+    have=$(node --version | tr -d 'v')
+    major="${have%%.*}"
+    if (( major >= 18 )); then
+      log "node $have found"
+      command -v npm >/dev/null 2>&1 || fail "npm missing — install npm or pass --binary-url"
+      return 0
+    fi
+    log "node $have too old (need >= 18)"
+  else
+    log "node not found"
+  fi
+  local major="${NODE_MAJOR:-20}"
+  case "$PKG" in
+    apt)
+      log "installing Node.js $major via NodeSource"
+      curl -fsSL "https://deb.nodesource.com/setup_${major}.x" | bash -
+      install_pkg nodejs
+      ;;
+    dnf|yum)
+      log "installing Node.js $major via NodeSource"
+      curl -fsSL "https://rpm.nodesource.com/setup_${major}.x" | bash -
+      "$PKG" install -y -q nodejs
+      ;;
+    apk) install_pkg nodejs npm ;;
+    *) fail "install Node >= 18 manually, or pass --binary-url" ;;
+  esac
+  command -v node >/dev/null 2>&1 || fail "Node install failed — install it manually or pass --binary-url"
+  log "installed $(node --version)"
+}
+
 # ---------- obtain the binary ----------
 mkdir -p bin
 if [[ -n "$BINARY_URL" ]]; then
@@ -122,20 +198,10 @@ elif [[ -f "bin/${BIN_NAME}" ]]; then
   log "using existing build: bin/$BIN_NAME"
 else
   log "no binary found — building from source"
-  if ! command -v go >/dev/null 2>&1; then
-    if [[ "$INSTALL_GO" == "1" ]]; then
-      log "installing Go toolchain"
-      case "$PKG" in
-        apt) install_pkg golang-go ;;
-        dnf|yum) install_pkg golang ;;
-        apk) install_pkg go ;;
-      esac
-    fi
-    command -v go >/dev/null 2>&1 || fail "go is required to build — install Go or pass --binary-url"
-  fi
+  ensure_go
+  ensure_node
   if [[ ! -d frontend/node_modules ]]; then
     log "building frontend (npm ci)"
-    command -v npm >/dev/null 2>&1 || fail "Node.js required for frontend build — install nodejs+npm, or pass --binary-url"
     (cd frontend && npm ci --no-audit --no-fund)
   fi
   log "building binary"
